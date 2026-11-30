@@ -3,6 +3,7 @@ import type {
   PreviewViewportSetting,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -59,6 +60,8 @@ export function HostedBrowserWebview(props: {
   readonly tabId: string;
   readonly runtimeTabId: string;
   readonly initialUrl: string | null;
+  /** The loaded page's title; names the guest for assistive tech. */
+  readonly pageTitle: string | null;
   readonly viewport: PreviewViewportSetting;
   readonly pictureInPicture: boolean;
   /** Fixed for the tab lifetime; Electron reads partition before guest attachment. */
@@ -75,6 +78,7 @@ export function HostedBrowserWebview(props: {
     tabId,
     runtimeTabId,
     initialUrl,
+    pageTitle,
     viewport,
     pictureInPicture,
     zoomFactor,
@@ -82,6 +86,7 @@ export function HostedBrowserWebview(props: {
     serverDriven = false,
     serverRendering,
   } = props;
+  const gt = useGT();
   const clientSettingsHydrated = useClientSettingsHydrated();
   const config = usePreviewWebviewConfig(threadRef.environmentId, profileId);
   const [initialSrc] = useState(() => initialUrl ?? "about:blank");
@@ -430,6 +435,7 @@ export function HostedBrowserWebview(props: {
                   : effectiveViewport.height
             }
             aria-hidden={active ? undefined : true}
+            aria-label={pageTitle?.trim() || gt("Browser page")}
             className={cn(
               "absolute top-0 left-0 flex overflow-hidden bg-white",
               active && !layout.fillsPanel && "ring-1 ring-border/70 shadow-sm",
