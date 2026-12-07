@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-07T07:54:18.009Z",
+  "gitCommit": "ab3fea1fff72c02197ea17583c032cb13dfd7c57",
+  "codexVersion": "codex-cli 0.174.0",
+  "nodeVersion": "v26.14.0",
+  "layout": {
+    "mode": "configOverlay",
+    "continuationKey": "codex:home:/tmp/t3code-proof-34303-bMoL0c/managed-codex-home:provider:openai_token_sharing",
+    "launchArgsStr": "-c \"marketplaces.openai-bundled.source=\\\"/tmp/t3code-proof-34303-bMoL0c/managed-codex-home/.tmp/bundled-marketplaces/openai-bundled\\\"\"",
+    "configSymlinkPreserved": true,
+    "agentsSymlinkPreserved": true,
+    "legacySessionsSymlinkDetached": true
+  },
+  "phase1_before_fix": {
+    "legacyThreadId": "01a24f7f-116a-7770-94cc-19a457aeb78c",
+    "desktopListedLeakedManagedThread": true,
+    "desktopResumeError": {
+      "code": -32600,
+      "data": {
+        "type": "modelProviderNotConfigured",
+        "modelProvider": "openai_token_sharing"
+      },
+      "message": "This chat uses model provider “openai_token_sharing”, which is no longer configured. Restore this provider’s configuration to continue."
+    }
+  },
+  "phase3_after_fix": {
+    "newManagedThreadId": "01a24f7f-12ec-7cc1-a9de-d73822f2d594",
+    "resumedManagedThreadId": "01a24f7f-12ec-7cc1-a9de-d73822f2d594",
+    "followupCarriedPriorTurnContext": true,
+    "newThreadInShadowSessions": true,
+    "newThreadLeakedToSharedSessions": false,
+    "newThreadVisibleInDesktopList": false,
+    "shadowHasOwnSqliteState": true
+  },
+  "transcriptMessageCount": 89,
+  "allAssertionsPassed": true,
+  "assertions": {
+    "phase1.desktopListedLeakedManagedThread": true,
+    "phase1.desktopResumeErrorIsModelProviderNotConfigured": true,
+    "phase2.configSymlinkPreserved": true,
+    "phase2.agentsSymlinkPreserved": true,
+    "phase2.legacySessionsSymlinkDetached": true,
+    "phase3.resumedManagedThreadIdPreserved": true,
+    "phase3.followupCarriedPriorTurnContext": true,
+    "phase3.newThreadInShadowSessions": true,
+    "phase3.newThreadNotLeakedToSharedSessions": true,
+    "phase3.newThreadNotVisibleInDesktopList": true,
+    "phase3.shadowHasOwnSqliteState": true
+  }
+}
