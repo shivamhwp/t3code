@@ -246,11 +246,21 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
 private final class T3EnvironmentProxy {
   nonisolated(unsafe) private static var proxies: [String: T3EnvironmentProxy] = [:]
 
+  nonisolated(unsafe) private static var backgroundObserver: NSObjectProtocol?
   nonisolated(unsafe) private static var foregroundObserver: NSObjectProtocol?
 
   static func forEnvironment(_ environmentId: String) -> T3EnvironmentProxy {
     if let proxy = proxies[environmentId] { return proxy }
-    // A real device can drop listening sockets while the app is suspended; the simulator never does.
+    // A real device can reclaim a listening socket while the app is suspended and still report it
+    // .ready (TN2277), so close it on the way out and listen on the same port again on return.
+    backgroundObserver = backgroundObserver ?? NotificationCenter.default.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { _ in
+      for proxy in proxies.values where proxy.listener?.isListening == true {
+        proxy.listener?.stop()
+        proxy.listener = nil
+      }
+    }
     foregroundObserver = foregroundObserver ?? NotificationCenter.default.addObserver(
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { _ in

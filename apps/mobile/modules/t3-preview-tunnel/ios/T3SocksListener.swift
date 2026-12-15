@@ -23,7 +23,8 @@ final class T3SocksListener {
   var isListening: Bool { listener?.state == .ready }
 
   /// `port` asks for a specific port, so a restarted listener keeps the address WebKit was given.
-  /// `onFailed` runs when iOS tears the socket down, as it can while the app is in the background.
+  /// `onFailed` runs when iOS tears the socket down, which it may not report while the app is
+  /// suspended.
   func start(
     port: UInt16? = nil,
     onReady: @escaping (UInt16) -> Void,
