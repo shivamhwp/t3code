@@ -34,7 +34,7 @@ import { environmentSession, readPreparedConnection } from "../../state/session"
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { downloadMedia, readMediaBlob, readMediaPng } from "./mediaContent";
+import { downloadMedia, pngFromBlob, readMediaBlob, readMediaPng } from "./mediaContent";
 import { focusedClipboard } from "../../threadPopoutStore";
 
 export interface MediaActionSource {
@@ -110,8 +110,21 @@ export function useMediaActions(source: MediaActionSource) {
     assertCanReadMedia();
     const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;
     if (desktop) {
-      const png = await readMediaPng(source.copyImageSrc ?? (await actionUrl()));
-      await desktop.writeClipboardPng(new Uint8Array(await png.arrayBuffer()));
+      const blob = await readMediaBlob(source.copyImageSrc ?? (await actionUrl()));
+      const png = new Uint8Array(await (await pngFromBlob(blob)).arrayBuffer());
+      if (
+        desktop.writeClipboardGif &&
+        imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer())) ===
+          "image/gif"
+      ) {
+        await desktop.writeClipboardGif({
+          name: mediaFileName(source),
+          gif: new Uint8Array(await blob.arrayBuffer()),
+          png,
+        });
+      } else {
+        await desktop.writeClipboardPng(png);
+      }
       return;
     }
     if (!focusedClipboard()?.write || typeof ClipboardItem === "undefined") {

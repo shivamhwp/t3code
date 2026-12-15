@@ -1,8 +1,10 @@
+import * as NodeURL from "node:url";
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
   DesktopAppBrandingSchema,
   DatabaseMigrationProgress,
+  DesktopClipboardGifInputSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
@@ -18,6 +20,7 @@ import {
 } from "@t3tools/contracts";
 import { PROJECT_FAVICON_EXTENSIONS } from "@t3tools/shared/projectFavicon";
 import { resolveEditorCommand } from "@t3tools/shared/editor";
+import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isRelayTracingEnabled } from "@t3tools/shared/otelEnvironment";
 import * as FileSystem from "effect/FileSystem";
@@ -521,6 +524,49 @@ export const readMedia = DesktopIpc.makeIpcMethod({
       },
       catch: (cause) => new MediaReadError({ message: "Could not read media.", cause }),
     }).pipe(Effect.orElseSucceed(() => null));
+  }),
+});
+
+// Only the latest copied GIF keeps its folder; earlier ones go once the clipboard moves on.
+let clipboardGifDirectory: string | undefined;
+let latestClipboardGif = 0;
+
+export const writeClipboardGif = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.WRITE_CLIPBOARD_GIF_CHANNEL,
+  payload: DesktopClipboardGifInputSchema.check(
+    Schema.makeFilter(({ gif }) => imageMimeTypeFromBytes(gif) === "image/gif"),
+  ),
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.window.writeClipboardGif")(function* ({ name, gif, png }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const copy = ++latestClipboardGif;
+    const directory = yield* fs.makeTempDirectory({ prefix: "t3code-clipboard-" });
+    const stem = path
+      .basename(name)
+      .replace(/[\\/:*?"<>|\p{Cc}]/gu, "_")
+      .replace(/\.gif$/i, "")
+      .slice(0, 100)
+      .replace(/[. ]+$/, "");
+    const file = path.join(directory, `${stem || "image"}.gif`);
+    yield* fs.writeFile(file, gif);
+    if (copy !== latestClipboardGif) {
+      yield* fs.remove(directory, { recursive: true, force: true }).pipe(Effect.ignore);
+      return;
+    }
+
+    // A clipboard image is one still frame; pasting a file keeps the animation.
+    yield* Effect.promise(() =>
+      Electron.clipboard.write([
+        new Electron.ClipboardItem({
+          "image/png": new Blob([Uint8Array.from(png)], { type: "image/png" }),
+          "text/uri-list": NodeURL.pathToFileURL(file).href,
+        }),
+      ]),
+    );
+    const previous = clipboardGifDirectory;
+    clipboardGifDirectory = directory;
+    if (previous) yield* fs.remove(previous, { recursive: true, force: true }).pipe(Effect.ignore);
   }),
 });
 

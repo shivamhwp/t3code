@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   sessions: new Map<string, Pick<AuthSessionState, "authenticated" | "scopes">>(),
   mint: vi.fn(),
   download: vi.fn(),
+  blob: vi.fn(),
   png: vi.fn(),
   showMenu: vi.fn(),
   openFile: vi.fn(),
@@ -49,7 +50,12 @@ vi.mock("../../rpc/atomRegistry", () => ({
     },
   },
 }));
-vi.mock("./mediaContent", () => ({ downloadMedia: state.download, readMediaPng: state.png }));
+vi.mock("./mediaContent", () => ({
+  downloadMedia: state.download,
+  readMediaBlob: state.blob,
+  readMediaPng: state.png,
+  pngFromBlob: state.png,
+}));
 vi.mock("../ui/tooltip", () => ({
   Tooltip: "Tooltip",
   TooltipTrigger: "TooltipTrigger",
@@ -114,6 +120,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue(AsyncResult.success({ relativeUrl: "/api/assets/image.png", expiresAt: 1 }));
   state.download.mockReset().mockResolvedValue(undefined);
+  state.blob.mockReset().mockResolvedValue(new Blob(["image"]));
   state.png.mockReset().mockResolvedValue(new Blob(["png"], { type: "image/png" }));
   state.showMenu.mockReset().mockResolvedValue(null);
   state.openFile.mockReset();
@@ -146,21 +153,36 @@ it("saves the original image and copies the decoded preview", async () => {
   expect(state.png).toHaveBeenCalledWith("blob:decoded-preview");
 });
 
-it("copies through the desktop main process, which works while the window is unfocused", async () => {
-  const writeClipboardPng = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal("window", { desktopBridge: { writeClipboardPng } });
-  const { copyImage } = useMediaActions({
-    kind: "image",
-    name: "image.png",
-    src: "https://host.test/image.png",
-  });
+const bytes = (text: string) => new TextEncoder().encode(text);
 
-  await copyImage();
+it.each([
+  ["image.png", "png", "writeClipboardPng", bytes("png")],
+  [
+    "animation.gif",
+    "GIF89a",
+    "writeClipboardGif",
+    { name: "animation.gif", gif: bytes("GIF89a"), png: bytes("png") },
+  ],
+] as const)(
+  "copies %s through the desktop main process, which works while the window is unfocused",
+  async (name, content, method, payload) => {
+    const bridge = { writeClipboardGif: vi.fn(), writeClipboardPng: vi.fn() };
+    vi.stubGlobal("window", { desktopBridge: bridge });
+    state.blob.mockResolvedValueOnce(new Blob([content]));
+    const { copyImage } = useMediaActions({
+      kind: "image",
+      name,
+      src: `https://host.test/${name}`,
+    });
 
-  expect(state.png).toHaveBeenCalledWith("https://host.test/image.png");
-  expect(writeClipboardPng).toHaveBeenCalledWith(new TextEncoder().encode("png"));
-  expect(state.clipboard).not.toHaveBeenCalled();
-});
+    await copyImage();
+
+    expect(state.blob).toHaveBeenCalledWith(`https://host.test/${name}`);
+    expect(bridge[method]).toHaveBeenCalledExactlyOnceWith(payload);
+    expect(Object.values(bridge).flatMap((write) => write.mock.calls)).toHaveLength(1);
+    expect(state.clipboard).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["workspace-file"] as const)(
   "disables denied %s byte actions and prevents imperative requests",
