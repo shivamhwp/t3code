@@ -20,7 +20,17 @@ final class T3SocksListener {
     self.requestAccess = requestAccess
   }
 
-  var isListening: Bool { listener?.state == .ready }
+  // TEST ONLY (#55964): what a suspended iPhone can leave behind, a closed socket still read as .ready.
+  private var simulatedStale = false
+  var isListening: Bool { simulatedStale || listener?.state == .ready }
+  func simulateSuspension() {
+    queue.sync {
+      guard listener?.state == .ready else { return }
+      listener?.stateUpdateHandler = nil
+      listener?.cancel()
+      simulatedStale = true
+    }
+  }
 
   /// `port` asks for a specific port, so a restarted listener keeps the address WebKit was given.
   /// `onFailed` runs when iOS tears the socket down, which it may not report while the app is

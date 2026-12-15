@@ -256,14 +256,25 @@ private final class T3EnvironmentProxy {
     backgroundObserver = backgroundObserver ?? NotificationCenter.default.addObserver(
       forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
     ) { _ in
-      for proxy in proxies.values where proxy.listener?.isListening == true {
-        proxy.listener?.stop()
-        proxy.listener = nil
+      let old = UserDefaults.standard.bool(forKey: "T3TestOldBehavior")
+      NSLog("T3TEST didEnterBackground old=\(old)")
+      if !old {
+        for proxy in proxies.values where proxy.listener?.isListening == true {
+          proxy.listener?.stop()
+          proxy.listener = nil
+        }
+      }
+      if UserDefaults.standard.bool(forKey: "T3TestSimulateSuspension") {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+          NSLog("T3TEST simulating suspension")
+          for proxy in proxies.values { proxy.listener?.simulateSuspension() }
+        }
       }
     }
     foregroundObserver = foregroundObserver ?? NotificationCenter.default.addObserver(
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { _ in
+      NSLog("T3TEST willEnterForeground")
       for proxy in proxies.values { proxy.ensureListening { _ in } }
     }
     let proxy = T3EnvironmentProxy()
@@ -346,6 +357,7 @@ private final class T3EnvironmentProxy {
   var lastFailure: T3TunnelFailure? { listener?.lastFailure }
 
   private func ready(_ port: UInt16) {
+    NSLog("T3TEST listener ready on port \(port) (was \(self.port.map(String.init) ?? "none"))")
     self.port = port
     let waiting = self.waiting
     self.waiting = []
