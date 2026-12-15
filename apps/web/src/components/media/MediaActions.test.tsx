@@ -167,7 +167,7 @@ it.each([
   "copies %s through the desktop main process, which works while the window is unfocused",
   async (name, content, method, payload) => {
     const bridge = { writeClipboardGif: vi.fn(), writeClipboardPng: vi.fn() };
-    vi.stubGlobal("window", { desktopBridge: bridge });
+    vi.stubGlobal("window", { desktopBridge: { ...bridge, getClientPlatform: () => "darwin" } });
     state.blob.mockResolvedValueOnce(new Blob([content]));
     const { copyImage } = useMediaActions({
       kind: "image",

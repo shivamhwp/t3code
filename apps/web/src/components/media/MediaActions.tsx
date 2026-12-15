@@ -112,8 +112,10 @@ export function useMediaActions(source: MediaActionSource) {
     if (desktop) {
       const blob = await readMediaBlob(source.copyImageSrc ?? (await actionUrl()));
       const png = new Uint8Array(await (await pngFromBlob(blob)).arrayBuffer());
+      // Chromium apps on Linux take a copied file only through the desktop portal; without one they paste nothing.
       if (
         desktop.writeClipboardGif &&
+        desktop.getClientPlatform() !== "linux" &&
         imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer())) ===
           "image/gif"
       ) {
