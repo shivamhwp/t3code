@@ -11,6 +11,7 @@ import {
   isProviderAvailable,
   PROVIDER_DISPLAY_NAMES,
   type ServerProvider,
+  type ServerProviderResetCredits,
   type ServerProviderUsageLimits,
   type ServerProviderUsageWindow,
   type UsageLimitSourceAccount,
@@ -654,12 +655,35 @@ function withOrderedWindows(
   return windows === limits.windows ? limits : { ...limits, windows };
 }
 
+// A cached limits snapshot can outlive the reset credits it reports.
+export function unexpiredResetCredits(
+  credits: ServerProviderResetCredits | undefined,
+  now: number,
+): ServerProviderResetCredits | undefined {
+  if (!credits) return undefined;
+  const live = (at: string | undefined) => at === undefined || Date.parse(at) > now;
+  const nextLive = live(credits.nextExpiresAt);
+  const options = credits.options?.filter((option) => live(option.expiresAt));
+  if (nextLive && options?.length === credits.options?.length) return credits;
+  if (!options?.length) return undefined;
+  return {
+    ...(nextLive ? credits : {}),
+    availableCount: options.reduce((sum, option) => sum + option.availableCount, 0),
+    options,
+  };
+}
+
 export function collectLimitPools(
   accounts: readonly LimitAccount[],
   now: number,
 ): readonly LimitPool[] {
   const byDriver = new Map<ServerProvider["driver"], LimitAccount[]>();
-  for (const account of accounts) {
+  for (const source of accounts) {
+    const resetCredits = unexpiredResetCredits(source.limits.resetCredits, now);
+    const account =
+      resetCredits === source.limits.resetCredits
+        ? source
+        : { ...source, limits: { ...source.limits, resetCredits } };
     const list = byDriver.get(account.driver);
     if (list) list.push(account);
     else byDriver.set(account.driver, [account]);

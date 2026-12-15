@@ -272,7 +272,10 @@ export function ResetCredits(props: {
   const [status, setStatus] = useState<string | null>(null);
   const gt = useGT();
   const m = useMessages();
-  if (dense && credits.availableCount === 0 && status === null) return null;
+  const choices = resetCreditChoices(credits, input, now, false, m);
+  if (status === null && (choices.length === 0 || (dense && credits.availableCount === 0))) {
+    return null;
+  }
 
   const redeem = async (choice: ResetCreditChoice) => {
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
@@ -297,7 +300,7 @@ export function ResetCredits(props: {
 
   return (
     <View className="gap-1">
-      {resetCreditChoices(credits, input, now, false, m).map((choice) => (
+      {choices.map((choice) => (
         <View key={choice.key} className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
           <Text className="text-xs tabular-nums text-foreground-tertiary">{choice.summary}</Text>
           {choice.availableCount > 0 ? (

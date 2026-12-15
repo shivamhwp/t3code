@@ -24,6 +24,7 @@ import {
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
+import { resetCreditChoices } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -914,6 +915,33 @@ describe("pooled account columns", () => {
     sourceLabel: "Hub",
     redeem: null,
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
+  });
+
+  it("drops expired reset credits from pooled accounts and redemption choices", () => {
+    const claude = account("claude", [window]);
+    const input = { instanceId: ProviderInstanceId.make("claude") };
+    const expired = {
+      creditId: "full",
+      label: "Full reset",
+      description: "Reset all limits",
+      availableCount: 1,
+      expiresAt: claude.limits.checkedAt,
+    };
+    const pooled = (resetCredits: LimitAccount["limits"]["resetCredits"]) => {
+      const limits = { ...claude.limits, resetCredits };
+      return collectLimitPools([{ ...claude, limits }], now)[0]!.accounts[0]!.limits;
+    };
+    for (const credits of [
+      { availableCount: 1, options: [expired] },
+      { availableCount: 1, nextExpiresAt: expired.expiresAt },
+    ]) {
+      expect(pooled(credits).resetCredits).toBeUndefined();
+      expect(resetCreditChoices(credits, input, now)).toEqual([]);
+    }
+    const live = { ...expired, creditId: "live", expiresAt: window.resetsAt };
+    const mixed = { availableCount: 2, options: [expired, live], nextExpiresAt: expired.expiresAt };
+    expect(pooled(mixed).resetCredits).toEqual({ availableCount: 1, options: [live] });
+    expect(resetCreditChoices(mixed, input, now).map((choice) => choice.key)).toEqual(["live"]);
   });
 
   // regression: #20349 sessions stay visible while the weekly quota is exhausted

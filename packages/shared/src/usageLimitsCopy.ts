@@ -15,6 +15,7 @@ import {
   providersWithLimits,
   type ResetCreditChoice,
   resetCountdown,
+  unexpiredResetCredits,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
 
@@ -148,10 +149,12 @@ export function resetCreditChoices(
   compact = false,
   resolve: M = mSource,
 ): ReadonlyArray<ResetCreditChoice> {
+  const live = unexpiredResetCredits(credits, now);
+  if (!live) return [];
   const expiresIn = (at: string | undefined) =>
     at ? formatDuration(Date.parse(at) - now, resolve) : null;
-  if (credits.options && "instanceId" in input) {
-    return credits.options.map((option) => {
+  if (live.options && "instanceId" in input) {
+    return live.options.map((option) => {
       const expires = expiresIn(option.expiresAt);
       const values = { label: option.label, count: option.availableCount };
       return {
@@ -170,8 +173,8 @@ export function resetCreditChoices(
       };
     });
   }
-  const count = credits.availableCount;
-  const expires = expiresIn(credits.nextExpiresAt);
+  const count = live.availableCount;
+  const expires = expiresIn(live.nextExpiresAt);
   return [
     {
       key: "next",
