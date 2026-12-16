@@ -917,6 +917,7 @@ describe("pooled account columns", () => {
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
   });
 
+  // regression: #56675 an expired reset credit stays on the bars with a Use button
   it("drops expired reset credits from pooled accounts and redemption choices", () => {
     const claude = account("claude", [window]);
     const input = { instanceId: ProviderInstanceId.make("claude") };
